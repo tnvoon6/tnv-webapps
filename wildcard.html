@@ -1,0 +1,2215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Match & Sequence - Going Wild</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Mobile-First Base Sizes */
+        :root {
+            --color-red: #D03028;
+            --color-blue: #2563EB;
+            --color-green: #229944;
+            --color-yellow: #DDAA00;
+            --color-orange: #F97316;
+            --color-surface: #E5E7EB;
+            --color-background: #1F2937;
+            --color-indigo: #800000;
+            --card-width: 50px; 
+            --card-height: 75px; 
+            --deck-gap: 10px; 
+            --cascade-offset: 12px;
+            --max-cascade-height: calc(var(--card-height) + 10px);
+        }
+
+        /* Enforce Full Viewport Height and Prevent Scrolling */
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--color-background);
+            color: white;
+            padding: 5px 5px 50px 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 700px;
+            padding: 0 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.4rem; 
+            margin: 5px 0;
+            color: var(--color-surface);
+            flex-shrink: 0;
+        }
+
+        h1 .wild-text {
+            background: linear-gradient(90deg, var(--color-red), var(--color-orange), var(--color-yellow), var(--color-green), var(--color-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 800;
+        }
+
+        /* --- Toast Message --- */
+        #toast-container {
+            position: fixed;
+            bottom: clamp(55px, 12vh, 70px);
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            pointer-events: none;
+            width: min(90%, 400px);
+            max-width: 400px;
+        }
+
+        .toast-message {
+            padding: clamp(10px, 2.5vw, 15px) clamp(15px, 4vw, 20px);
+            border-radius: clamp(8px, 2vw, 12px);
+            color: white;
+            text-align: center;
+            font-size: clamp(0.85rem, 2.5vw, 1rem);
+            opacity: 0;
+            transition: opacity 0.5s, transform 0.5s;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+            transform: translateY(20px);
+            line-height: 1.4;
+            font-weight: 500;
+        }
+
+        .toast-message.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* Ensure toast is visible on short screens */
+        @media (max-height: 600px) {
+            #toast-container {
+                bottom: 60px;
+            }
+        }
+        
+        .toast-red { background-color: #991B1B; }
+        .toast-green { background-color: #047857; }
+        .toast-yellow { background-color: #B45309; }
+        .toast-blue { background-color: #1E40AF; }
+        .toast-purple { background-color: #7C3AED; }
+
+        /* --- Win Celebration Overlay --- */
+        #win-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            animation: fadeIn 0.5s ease;
+        }
+
+        #win-overlay.show {
+            display: flex;
+        }
+
+        .win-content {
+            text-align: center;
+            padding: clamp(25px, 5vw, 50px) clamp(20px, 4vw, 40px);
+            background: linear-gradient(135deg, #FCD34D 0%, #F59E0B 50%, #EF4444 100%);
+            border-radius: clamp(15px, 4vw, 20px);
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.6);
+            animation: bounceIn 0.6s ease;
+            border: clamp(2px, 0.5vw, 4px) solid rgba(255, 255, 255, 0.3);
+            position: relative;
+            overflow: hidden;
+            max-width: 90%;
+            width: min(90vw, 500px);
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        
+        .win-content::before {
+            content: '✨ ⭐ 🎊 🎉 ✨';
+            position: absolute;
+            top: clamp(10px, 2vw, 20px);
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: clamp(0.9rem, 2.5vw, 1.5rem);
+            opacity: 0.8;
+            animation: sparkle 2s ease-in-out infinite;
+        }
+        
+        .win-content::after {
+            content: '🎯 🏆 👑 🌟 🎯';
+            position: absolute;
+            bottom: clamp(60px, 12vw, 90px);
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: clamp(0.9rem, 2.5vw, 1.5rem);
+            opacity: 0.8;
+            animation: sparkle 2s ease-in-out infinite 1s;
+            pointer-events: none;
+        }
+
+        .win-content h2 {
+            font-size: clamp(1.8rem, 5vw, 3.2rem);
+            margin: 0 0 clamp(10px, 2vw, 15px) 0;
+            color: white;
+            text-shadow: 
+                0 4px 8px rgba(0, 0, 0, 0.4),
+                0 0 20px rgba(255, 255, 255, 0.3);
+            font-weight: 800;
+            letter-spacing: clamp(0.5px, 0.2vw, 2px);
+        }
+
+        .win-content p {
+            font-size: clamp(0.95rem, 2.8vw, 1.4rem);
+            margin: 0 0 clamp(15px, 3vw, 25px) 0;
+            color: #FFF7ED;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            font-weight: 600;
+        }
+
+        .win-emoji {
+            font-size: clamp(2.5rem, 8vw, 5rem);
+            margin-bottom: clamp(10px, 2vw, 15px);
+            animation: bounce 1s infinite, rotate 3s ease-in-out infinite;
+            display: inline-block;
+        }
+        
+        /* Safety net for very small screens */
+        @media (max-height: 500px) {
+            .win-content {
+                max-height: 90vh;
+                padding: 15px;
+            }
+            
+            .win-emoji {
+                font-size: 2rem !important;
+            }
+            
+            .win-content h2 {
+                font-size: 1.5rem !important;
+            }
+        }
+        
+        @keyframes sparkle {
+            0%, 100% { opacity: 0.8; transform: translateX(-50%) scale(1); }
+            50% { opacity: 1; transform: translateX(-50%) scale(1.1); }
+        }
+        
+        @keyframes rotate {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-10deg); }
+            75% { transform: rotate(10deg); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        /* --- Settings Modal --- */
+        #settings-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s ease;
+        }
+
+        #settings-overlay.show {
+            display: flex;
+        }
+
+        .settings-content {
+            background: var(--color-background);
+            border: 2px solid var(--color-surface);
+            border-radius: clamp(12px, 3vw, 15px);
+            padding: clamp(20px, 5vw, 30px);
+            max-width: min(90%, 400px);
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+
+        .settings-content h2 {
+            color: var(--color-surface);
+            margin: 0 0 clamp(15px, 4vw, 25px) 0;
+            font-size: clamp(1.4rem, 4vw, 1.8rem);
+            text-align: center;
+        }
+
+        .settings-option {
+            background: #374151;
+            padding: clamp(12px, 3vw, 15px) clamp(15px, 4vw, 20px);
+            margin-bottom: clamp(10px, 2.5vw, 12px);
+            border-radius: clamp(8px, 2vw, 10px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .settings-option-label {
+            font-size: clamp(0.9rem, 2.5vw, 1rem);
+            font-weight: 600;
+            flex: 1 1 auto;
+            min-width: 120px;
+        }
+
+        .settings-toggle-btn {
+            background: #4B5563;
+            color: white;
+            border: none;
+            padding: clamp(6px, 1.5vw, 8px) clamp(12px, 3vw, 16px);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: clamp(0.85rem, 2.2vw, 0.9rem);
+            font-weight: 600;
+            transition: background 0.2s;
+            min-width: clamp(100px, 25vw, 120px);
+        }
+
+        .settings-toggle-btn:hover {
+            background: #6B7280;
+        }
+
+        .settings-toggle-btn.active {
+            background: #059669;
+        }
+        
+        .settings-toggle-btn:disabled {
+            background: #374151;
+            color: #9CA3AF;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        
+        .settings-select {
+            background: #4B5563;
+            color: white;
+            border: 1px solid #6B7280;
+            padding: clamp(6px, 1.5vw, 8px) clamp(10px, 2.5vw, 12px);
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-size: clamp(0.85rem, 2.2vw, 0.9rem);
+            font-weight: 600;
+            min-width: clamp(160px, 40vw, 200px);
+            transition: background 0.2s, border-color 0.2s;
+        }
+        
+        .settings-select:disabled {
+            background: #374151;
+            color: #9CA3AF;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        
+        .settings-select:hover:not(:disabled) {
+            background: #6B7280;
+            border-color: #9CA3AF;
+        }
+        
+        .settings-select:focus {
+            outline: none;
+            border-color: #059669;
+            box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2);
+        }
+        
+        /* Prevent text overlap on very narrow screens */
+        @media (max-width: 320px) {
+            .settings-option {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .settings-toggle-btn,
+            .settings-select {
+                width: 100%;
+            }
+        }
+
+        /* --- Leaderboard Modal --- */
+        #leaderboard-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s ease;
+        }
+
+        #leaderboard-overlay.show {
+            display: flex;
+        }
+
+        .leaderboard-content {
+            background: var(--color-background);
+            border: 2px solid var(--color-surface);
+            border-radius: clamp(12px, 3vw, 15px);
+            padding: clamp(20px, 5vw, 30px);
+            max-width: min(90%, 400px);
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+
+        .leaderboard-content h2 {
+            color: var(--color-surface);
+            margin: 0 0 clamp(15px, 4vw, 20px) 0;
+            font-size: clamp(1.4rem, 4vw, 1.8rem);
+            text-align: center;
+        }
+
+        .leaderboard-list {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 clamp(15px, 3vw, 20px) 0;
+        }
+
+        .leaderboard-item {
+            background: #374151;
+            padding: clamp(10px, 2.5vw, 12px) clamp(12px, 3vw, 15px);
+            margin-bottom: clamp(6px, 1.5vw, 8px);
+            border-radius: clamp(6px, 1.5vw, 8px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            font-size: clamp(0.85rem, 2.2vw, 0.95rem);
+            gap: 10px;
+        }
+
+        .leaderboard-rank {
+            font-weight: 700;
+            color: #FCD34D;
+            margin-right: 10px;
+        }
+
+        .leaderboard-streak {
+            font-weight: 700;
+            color: #10B981;
+        }
+
+        .current-streak {
+            text-align: center;
+            padding: clamp(12px, 3vw, 15px);
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            border-radius: clamp(8px, 2vw, 10px);
+            margin-bottom: clamp(15px, 3vw, 20px);
+        }
+
+        .current-streak h3 {
+            margin: 0 0 5px 0;
+            color: white;
+            font-size: clamp(0.8rem, 2vw, 0.9rem);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .current-streak .streak-number {
+            font-size: clamp(2rem, 6vw, 2.5rem);
+            font-weight: 800;
+            color: #D1FAE5;
+            margin: 0;
+        }
+
+        /* --- Bottom Bar Buttons --- */
+        .bottom-buttons {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            padding: 6px;
+            background: var(--color-background);
+            border-top: 2px solid #374151;
+            z-index: 50;
+        }
+
+        .btn-icon {
+            background: #374151;
+            color: white;
+            border: none;
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+            transition: background 0.2s, opacity 0.2s;
+            white-space: nowrap;
+            flex: 1;
+            max-width: 100px;
+        }
+
+        .btn-icon:hover {
+            background: #4B5563;
+        }
+
+        .btn-icon:active {
+            transform: translateY(1px);
+        }
+
+        /* --- Card Styles --- */
+        .card {
+            width: var(--card-width);
+            height: var(--card-height);
+            border-radius: 10px; 
+            box-shadow: 0 3px 5px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between; 
+            align-items: center;
+            padding: 4px;
+            transition: transform 0.3s ease, box-shadow 0.2s, border-color 0.2s;
+            cursor: pointer;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: black; 
+            border: 2px solid black;
+            user-select: none;
+            flex-shrink: 0; 
+            position: relative; 
+        }
+
+        .card.playable:hover {
+            transform: translateY(-2px); 
+            box-shadow: 0 5px 8px rgba(0, 0, 0, 0.4); 
+        }
+
+        .card-placeholder, .pile-slot {
+            width: var(--card-width);
+            height: var(--card-height);
+            border-radius: 10px;
+            border: 2px dashed #4B5563;
+            background-color: #374151; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--color-surface);
+            font-size: 0.7rem;
+            text-align: center;
+            box-shadow: 0 3px 5px rgba(0, 0, 0, 0.3) inset;
+            flex-shrink: 0;
+            position: relative; 
+        }
+        
+        .pile-slot > span {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 0;
+            margin: 0;
+        }
+        
+        /* Foundation Label Styling */
+        .foundation-label {
+            color: #9CA3AF; 
+            font-size: 1.4rem; 
+            font-weight: 700;
+            padding: 0 10px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        /* Foundation Area Styling */
+        .top-area {
+            width: 100%; 
+            min-height: calc(var(--card-height) + 10px); 
+            display: flex;
+            justify-content: center;
+            margin-bottom: 10px;
+            padding-top: 5px;
+            overflow: visible;
+            flex-shrink: 0;
+        }
+        
+        #foundation-pile-slot {
+            position: relative;
+            overflow: visible;
+            width: calc(var(--card-width) + (24 * var(--cascade-offset)));
+            height: var(--card-height);
+            background-color: transparent; 
+            border: none;
+            box-shadow: none; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #foundation-pile-slot.has-cards {
+            justify-content: center;
+        }
+
+        #foundation-pile-slot .card {
+            position: absolute;
+            top: 0; 
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.5);
+            cursor: default !important;
+            left: unset;
+            transform: unset;
+        }
+        
+        /* Hide bottom-right corner number for all cards except the last one in cascade */
+        #foundation-pile-slot .card .card-corner-number-bottom {
+            display: none;
+        }
+        
+        /* Show bottom-right corner only for the last card in cascade */
+        #foundation-pile-slot .card:last-child .card-corner-number-bottom {
+            display: block;
+        }
+        
+        /* Corner Number */
+        .card-corner-number {
+            position: absolute;
+            top: 3px; 
+            left: 3px;
+            font-size: 0.85rem;
+            line-height: 1;
+            z-index: 10;
+            font-weight: 800;
+            color: black;
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+        }
+        
+        .card-corner-number-bottom {
+            position: absolute;
+            bottom: 3px; 
+            right: 3px;
+            font-size: 0.85rem;
+            line-height: 1;
+            z-index: 10;
+            font-weight: 800;
+            color: black;
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+        }
+
+        .card-back {
+            font-size: 1.3rem;
+            background: linear-gradient(135deg, #1E3A8A 0%, #3B82F6 50%, #1E3A8A 100%);
+            color: var(--color-surface); 
+            border-color: #1E40AF;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .card-back.empty-back.color-back {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-indent: 0;
+            background: linear-gradient(135deg, #7C2D92 0%, #9333EA 50%, #7C2D92 100%);
+            border-color: #7C3AED;
+            position: relative;
+        }
+        
+        .card-back.empty-back.color-back::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70%;
+            height: 70%;
+            background: 
+                radial-gradient(circle at 30% 30%, var(--color-red) 0%, var(--color-red) 17%, white 17%, white 19%, transparent 19%),
+                radial-gradient(circle at 70% 30%, var(--color-blue) 0%, var(--color-blue) 17%, white 17%, white 19%, transparent 19%),
+                radial-gradient(circle at 30% 70%, var(--color-green) 0%, var(--color-green) 17%, white 17%, white 19%, transparent 19%),
+                radial-gradient(circle at 70% 70%, var(--color-yellow) 0%, var(--color-yellow) 17%, white 17%, white 19%, transparent 19%);
+        }
+        
+        .card-back.empty-back.color-back::after {
+            content: '';
+            position: absolute;
+            inset: 6px;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            pointer-events: none;
+        }
+
+        .card-design-number {
+            display: flex; 
+            align-items: center;
+            justify-content: center;
+            width: 32px; 
+            height: 32px; 
+            border-radius: 50%; 
+            background-color: white; 
+            font-size: 1.6rem; 
+            line-height: 1;
+            margin: auto;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            border: 2px solid rgba(0, 0, 0, 0.15);
+            font-weight: 800;
+            color: black;
+        }
+
+        /* Wildcard Styles */
+        .card.wildcard {
+            background: linear-gradient(135deg, 
+                var(--color-red) 0%, 
+                var(--color-orange) 20%,
+                var(--color-yellow) 40%, 
+                var(--color-green) 60%, 
+                var(--color-blue) 80%,
+                var(--color-red) 100%) !important;
+            border-color: gold !important;
+            box-shadow: 0 3px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-design-wildcard {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            color: white;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+            margin: auto;
+        }
+
+        .card.wildcard .card-corner-number,
+        .card.wildcard .card-corner-number-bottom {
+            color: white;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+            font-size: 1rem;
+        }
+
+        /* Card background colors */
+        .card.color-red { background-color: var(--color-red) !important; border-color: var(--color-red);}
+        .card.color-blue { background-color: var(--color-blue) !important; border-color: var(--color-blue);}
+        .card.color-green { background-color: var(--color-green) !important; border-color: var(--color-green);}
+        .card.color-yellow { background-color: var(--color-yellow) !important; border-color: var(--color-yellow);}
+        .card.color-orange { background-color: var(--color-orange) !important; border-color: var(--color-orange);}
+        
+        /* Dim non-playable cards */
+        .card.not-playable {
+            opacity: 0.4;
+            filter: grayscale(30%);
+            cursor: not-allowed !important;
+        }
+        
+        .card.playable {
+            cursor: pointer;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        #active-pile-slot .card {
+            position: static; 
+        }
+        
+        /* --- Layout --- */
+        .tableau-area {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            max-width: calc(6 * var(--card-width) + 180px); 
+            margin: 10px auto;
+            gap: 12px;
+            flex-shrink: 0;
+            flex-wrap: nowrap;
+        }
+
+        .bottom-area {
+            display: flex;
+            justify-content: space-between; 
+            align-items: flex-end; 
+            width: 90%; 
+            max-width: 450px; 
+            margin: 10px auto 5px auto; 
+            padding: 0;
+            flex-shrink: 0;
+        }
+
+        .pile-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            position: relative;
+        }
+        
+        .pile-label {
+            font-size: 0.7rem;
+            color: var(--color-surface);
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 3px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Button Styling */
+        .btn {
+            padding: 10px 18px; 
+            border-radius: 8px; 
+            font-size: 1rem; 
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+            display: block; 
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        .btn:not(:disabled):active {
+            transform: translateY(1px);
+        }
+
+        .btn-primary {
+            background-color: var(--color-indigo); 
+            color: white;
+            box-shadow: 0 4px 0 #5E0000; 
+            align-self: flex-end; 
+            margin-bottom: 5px; 
+        }
+        .btn-primary:not(:disabled):active {
+            box-shadow: 0 2px 0 #5E0000;
+        }
+        
+        /* Wildcard Counter Display */
+        .wildcard-counter {
+            background: linear-gradient(135deg, #7C3AED 0%, #6B21A8 100%);
+            padding: 6px 12px;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: white;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .wildcard-counter-star {
+            font-size: 1rem;
+            animation: rotateStar 4s linear infinite;
+        }
+
+        @keyframes rotateStar {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Card Selection Modal */
+        #card-selection-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            animation: fadeIn 0.3s ease;
+        }
+
+        #card-selection-overlay.show {
+            display: flex;
+        }
+
+        .card-selection-content {
+            background: var(--color-background);
+            border: 3px solid gold;
+            border-radius: clamp(15px, 4vw, 20px);
+            padding: clamp(15px, 4vw, 20px);
+            max-width: min(95%, 500px);
+            width: 95%;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.6);
+        }
+
+        .card-selection-content h2 {
+            color: var(--color-surface);
+            margin: 0 0 clamp(10px, 2.5vw, 15px) 0;
+            font-size: clamp(1.3rem, 4vw, 1.5rem);
+            text-align: center;
+            background: linear-gradient(90deg, var(--color-red), var(--color-orange), var(--color-yellow), var(--color-green), var(--color-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .card-selection-content p {
+            color: var(--color-surface);
+            text-align: center;
+            margin-bottom: clamp(15px, 3vw, 20px);
+            font-size: clamp(0.85rem, 2.2vw, 0.9rem);
+        }
+
+        .card-selection-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(55px, 1fr));
+            gap: clamp(10px, 2.5vw, 15px);
+            margin-bottom: clamp(15px, 3vw, 20px);
+            justify-items: center;
+        }
+
+        .selectable-card {
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            border: 3px solid transparent;
+            width: 55px;
+            height: 80px;
+            font-size: 0.65rem;
+        }
+        
+        /* Scale down inner elements for smaller modal cards */
+        .selectable-card .card-design-number {
+            width: 28px;
+            height: 28px;
+            font-size: 1.4rem;
+        }
+        
+        .selectable-card .card-design-wildcard {
+            font-size: 2rem;
+        }
+        
+        .selectable-card .card-corner-number,
+        .selectable-card .card-corner-number-bottom {
+            font-size: 0.75rem;
+            top: 2px;
+            left: 2px;
+        }
+        
+        .selectable-card .card-corner-number-bottom {
+            bottom: 2px;
+            right: 2px;
+            top: auto;
+            left: auto;
+        }
+
+        .selectable-card:hover {
+            transform: scale(1.15);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+            border-color: gold;
+        }
+
+        .card-selection-cancel {
+            width: 100%;
+            padding: clamp(10px, 2.5vw, 12px);
+            background: #4B5563;
+            color: white;
+            border: none;
+            border-radius: clamp(8px, 2vw, 10px);
+            font-size: clamp(0.95rem, 2.5vw, 1rem);
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .card-selection-cancel:hover {
+            background: #6B7280;
+        }
+        
+        /* Ensure cards fit on very small screens */
+        @media (max-width: 400px) {
+            .card-selection-grid {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 8px;
+            }
+            
+            .selectable-card {
+                width: 50px;
+                height: 72px;
+            }
+        }
+        
+        /* Safety net for very small screens */
+        @media (max-height: 500px) {
+            .card-selection-content {
+                max-height: 90vh;
+                padding: 15px;
+            }
+        }
+        
+        /* Media Queries for scaling up on wider screens */
+        @media (min-width: 450px) {
+            :root {
+                --card-width: 70px;
+                --card-height: 100px;
+                --cascade-offset: 15px;
+            }
+            .tableau-area {
+                gap: 14px;
+            }
+            .card-corner-number {
+                top: 4px;
+                left: 4px;
+                font-size: 1rem;
+            }
+            .card-corner-number-bottom {
+                bottom: 4px;
+                right: 4px;
+                font-size: 1rem;
+            }
+            .card-design-number {
+                width: 44px;
+                height: 44px;
+                font-size: 2.2rem;
+            }
+            .card-design-wildcard {
+                font-size: 3.5rem;
+            }
+        }
+        @media (min-width: 600px) { 
+            :root {
+                --card-width: 85px;
+                --card-height: 125px;
+                --cascade-offset: 18px;
+            }
+            .tableau-area {
+                gap: 18px;
+            }
+            h1 {
+                font-size: 1.8rem;
+            }
+            .btn {
+                padding: 12px 20px;
+                font-size: 1.1rem;
+            }
+            .card-corner-number {
+                top: 4px;
+                left: 4px;
+                font-size: 1.2rem;
+            }
+            .card-corner-number-bottom {
+                bottom: 4px;
+                right: 4px;
+                font-size: 1.2rem;
+            }
+            .card-design-number {
+                width: 54px;
+                height: 54px;
+                font-size: 2.7rem;
+            }
+            .card-design-wildcard {
+                font-size: 4.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Match & Sequence - <span class="wild-text">Going Wild</span></h1>
+        
+        <div id="toast-container"></div>
+
+        <div id="settings-overlay">
+            <div class="settings-content">
+                <h2>⚙️ Settings</h2>
+                
+                <div class="settings-option">
+                    <span class="settings-option-label">Wildcards Available</span>
+                    <select id="wildcard-select" class="settings-select" onchange="changeWildcardCount(this.value)">
+                        <option value="0">None (Hard)</option>
+                        <option value="1">1 Card</option>
+                        <option value="2">2 Cards</option>
+                        <option value="3">3 Cards</option>
+                        <option value="4">4 Cards</option>
+                        <option value="5">5 Cards (Easy)</option>
+                    </select>
+                </div>
+                
+                <div class="settings-option">
+                    <span class="settings-option-label">Tableau Slots</span>
+                    <select id="tableau-select" class="settings-select" onchange="changeTableauCount(this.value)">
+                        <option value="4">4 Slots (Hard)</option>
+                        <option value="5">5 Slots</option>
+                        <option value="6">6 Slots (Easy)</option>
+                    </select>
+                </div>
+                
+                <div class="settings-option">
+                    <span class="settings-option-label">Sound Effects</span>
+                    <button id="sound-setting-btn" class="settings-toggle-btn" onclick="toggleSound()">🔊 On</button>
+                </div>
+                
+                <div class="settings-option">
+                    <span class="settings-option-label">Toast Messages</span>
+                    <button id="toast-setting-btn" class="settings-toggle-btn" onclick="toggleToast()">💬 On</button>
+                </div>
+                
+                <button class="btn btn-primary" style="width: 100%; margin-top: 20px;" onclick="closeSettings()">Close</button>
+            </div>
+        </div>
+
+        <div id="win-overlay">
+            <div class="win-content">
+                <div class="win-emoji">🏆</div>
+                <h2>VICTORY!</h2>
+                <p id="win-cards-text">All 25 cards sequenced!</p>
+                <p id="win-streak-text" style="font-size: 1.3rem; color: #FFF7ED; font-weight: 700; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); margin-bottom: 25px;"></p>
+                <div style="display: flex; justify-content: center;">
+                    <button class="btn btn-primary" onclick="closeWinOverlay(); initializeGame();" style="background-color: white; color: #DC2626; font-size: 1.1rem; padding: 14px 28px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); border: none;">Play Again</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="leaderboard-overlay">
+            <div class="leaderboard-content">
+                <h2>🏆 Leaderboard</h2>
+                <div class="current-streak">
+                    <h3>Current Win Streak</h3>
+                    <p class="streak-number" id="current-streak-display">0</p>
+                </div>
+                <ul class="leaderboard-list" id="leaderboard-list"></ul>
+                <button class="btn btn-primary" style="width: 100%;" onclick="closeLeaderboard()">Close</button>
+            </div>
+        </div>
+
+        <div id="card-selection-overlay">
+            <div class="card-selection-content">
+                <h2>★ Choose a Card ★</h2>
+                <p>Select which card this wildcard represents:</p>
+                <div id="card-selection-grid" class="card-selection-grid"></div>
+                <button class="card-selection-cancel" onclick="cancelCardSelection()">Cancel</button>
+            </div>
+        </div>
+
+        <div class="top-area">
+            <div id="foundation-pile-slot" class="pile-slot"></div>
+        </div>
+        
+        <div id="tableau-area" class="tableau-area"></div>
+
+        <div class="bottom-area">
+            <div class="pile-area">
+                <div id="card-deck-label" class="pile-label">Card Deck</div>
+                <div id="draw-pile-slot" class="pile-slot card-slot">
+                    <div id="draw-card-display" class="card card-back empty-back color-back" onclick="drawCard()"></div>
+                </div>
+            </div>
+            
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px;">
+                <button id="new-game-btn" class="btn btn-primary" onclick="initializeGame()">New Game</button>
+                <button id="reset-game-btn" class="btn btn-primary" onclick="resetGame()" style="display: none; font-size: 0.85rem; padding: 8px 16px;">Reset Game</button>
+                <div class="wildcard-counter">
+                    <span class="wildcard-counter-star">★</span>
+                    <span>Wildcards: <span id="wildcard-remaining">0</span></span>
+                </div>
+            </div>
+
+            <div class="pile-area">
+                <div id="play-pile-label" class="pile-label">Play Pile</div>
+                <div id="active-pile-slot" class="pile-slot card-slot">
+                    <span id="discard-empty-text"></span> 
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global Game State
+        const ALL_COLORS = ['red', 'blue', 'green', 'yellow', 'orange'];
+        const ALL_NUMBERS = [
+            { name: 'One', display: '1', value: 1 }, 
+            { name: 'Two', display: '2', value: 2 }, 
+            { name: 'Three', display: '3', value: 3 },
+            { name: 'Four', display: '4', value: 4 },
+            { name: 'Five', display: '5', value: 5 }
+        ];
+
+        let drawPile = [];
+        let foundationPile = [];
+        let discardPile = [];
+        let tableau = [];
+        let isGameOver = false;
+        let isGameInitialized = false; 
+        let currentStreak = 0;
+        let soundEnabled = true;
+        let toastEnabled = true;
+        let wildcardCount = 5;
+        let tableauSlotCount = 5;
+        let wildcardsUsed = 0;
+        let wildcardsInDeck = 0;
+        let pendingWildcardIndex = -1; // Index of wildcard in foundation waiting for replacement
+        let wildcardPlaySource = null; // Source info for refilling after wildcard play
+        let wildcardPlaySourceIndex = -1;
+
+        // --- LocalStorage Keys ---
+        const STORAGE_KEY_STREAK = 'wildcardGame_winStreak';
+        const STORAGE_KEY_LEADERBOARD = 'wildcardGame_leaderboard';
+        const STORAGE_KEY_SOUND = 'wildcardGame_soundEnabled';
+        const STORAGE_KEY_TOAST = 'wildcardGame_toastEnabled';
+        const STORAGE_KEY_WILDCARD_COUNT = 'wildcardGame_wildcardCount';
+        const STORAGE_KEY_TABLEAU_COUNT = 'wildcardGame_tableauCount';
+
+        // --- Load saved data ---
+        function loadGameData() {
+            const savedStreak = localStorage.getItem(STORAGE_KEY_STREAK);
+            currentStreak = savedStreak ? parseInt(savedStreak) : 0;
+            
+            soundEnabled = localStorage.getItem(STORAGE_KEY_SOUND) !== 'false';
+            toastEnabled = localStorage.getItem(STORAGE_KEY_TOAST) !== 'false';
+            
+            const savedWildcards = localStorage.getItem(STORAGE_KEY_WILDCARD_COUNT);
+            wildcardCount = savedWildcards ? parseInt(savedWildcards) : 5;
+            
+            const savedTableau = localStorage.getItem(STORAGE_KEY_TABLEAU_COUNT);
+            tableauSlotCount = savedTableau ? parseInt(savedTableau) : 5;
+            
+            updateToggleButtons();
+        }
+
+        function saveStreak() {
+            localStorage.setItem(STORAGE_KEY_STREAK, currentStreak.toString());
+        }
+
+        function getLeaderboard() {
+            const data = localStorage.getItem(STORAGE_KEY_LEADERBOARD);
+            return data ? JSON.parse(data) : [];
+        }
+
+        function saveToLeaderboard(streak) {
+            if (streak === 0) return;
+            
+            let leaderboard = getLeaderboard();
+            const now = new Date();
+            
+            leaderboard.push({ 
+                streak, 
+                wildcards: wildcardCount,
+                tableauSlots: tableauSlotCount,
+                timestamp: now.toLocaleString() 
+            });
+            leaderboard.sort((a, b) => b.streak - a.streak);
+            leaderboard = leaderboard.slice(0, 10);
+            
+            localStorage.setItem(STORAGE_KEY_LEADERBOARD, JSON.stringify(leaderboard));
+        }
+
+        // --- Sound Effects ---
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(effectName) {
+            if (!soundEnabled) return;
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            if (effectName === 'play') {
+                oscillator.frequency.setValueAtTime(523, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(784, audioContext.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.15);
+            } else if (effectName === 'wildcard') {
+                // Special sound for playing wildcard
+                const notes = [659, 784, 1047];
+                notes.forEach((freq, i) => {
+                    const osc = audioContext.createOscillator();
+                    const gain = audioContext.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioContext.destination);
+                    osc.frequency.setValueAtTime(freq, audioContext.currentTime + i * 0.08);
+                    gain.gain.setValueAtTime(0.25, audioContext.currentTime + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + i * 0.08 + 0.2);
+                    osc.start(audioContext.currentTime + i * 0.08);
+                    osc.stop(audioContext.currentTime + i * 0.08 + 0.2);
+                });
+                return;
+            } else if (effectName === 'draw') {
+                oscillator.frequency.setValueAtTime(440, audioContext.currentTime);
+                gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.08);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.08);
+            } else if (effectName === 'error') {
+                oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+                oscillator.type = 'square';
+                gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.2);
+            } else if (effectName === 'win') {
+                const notes = [523, 659, 784, 1047];
+                notes.forEach((freq, i) => {
+                    const osc = audioContext.createOscillator();
+                    const gain = audioContext.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioContext.destination);
+                    osc.frequency.setValueAtTime(freq, audioContext.currentTime + i * 0.1);
+                    gain.gain.setValueAtTime(0.3, audioContext.currentTime + i * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + i * 0.1 + 0.3);
+                    osc.start(audioContext.currentTime + i * 0.1);
+                    osc.stop(audioContext.currentTime + i * 0.1 + 0.3);
+                });
+                return;
+            } else if (effectName === 'lose') {
+                oscillator.frequency.setValueAtTime(392, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(196, audioContext.currentTime + 0.4);
+                oscillator.type = 'triangle';
+                gainNode.gain.setValueAtTime(0.25, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            }
+        }
+        
+        // --- Toast Messages ---
+        function showMessage(text, type = 'blue') {
+            if (!toastEnabled) return;
+            
+            const container = document.getElementById('toast-container');
+            
+            while (container.firstChild) {
+                container.removeChild(container.firstChild);
+            }
+
+            const toast = document.createElement('div');
+            toast.className = `toast-message toast-${type}`;
+            toast.textContent = text;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.add('show');
+            });
+
+            if (text.toLowerCase().includes('game over')) {
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 5000); 
+            } else {
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 4000); 
+            }
+        }
+
+        // --- Win Overlay ---
+        function showWinOverlay() {
+            const streakText = currentStreak === 1 
+                ? `🔥 First win! Keep going!` 
+                : `🔥 Win Streak: ${currentStreak}!`;
+            document.getElementById('win-cards-text').textContent = `All 25 cards sequenced!`;
+            document.getElementById('win-streak-text').textContent = streakText;
+            document.getElementById('win-overlay').classList.add('show');
+        }
+
+        function closeWinOverlay() {
+            document.getElementById('win-overlay').classList.remove('show');
+        }
+
+        // --- Leaderboard ---
+        function showLeaderboard() {
+            document.getElementById('current-streak-display').textContent = currentStreak;
+            
+            const leaderboard = getLeaderboard();
+            const listEl = document.getElementById('leaderboard-list');
+            listEl.innerHTML = '';
+            
+            if (leaderboard.length === 0) {
+                listEl.innerHTML = '<li style="text-align: center; color: #9CA3AF; padding: 20px;">No records yet. Win a game to start!</li>';
+            } else {
+                leaderboard.forEach((entry, index) => {
+                    const li = document.createElement('li');
+                    li.className = 'leaderboard-item';
+                    
+                    const configText = entry.wildcards !== undefined 
+                        ? `★${entry.wildcards} • ${entry.tableauSlots} slots`
+                        : '';
+                    
+                    li.innerHTML = `
+                        <div>
+                            <span class="leaderboard-rank">#${index + 1}</span>
+                            <span>${entry.timestamp}</span>
+                            ${configText ? `<br><small style="color: #9CA3AF; font-size: 0.75rem;">${configText}</small>` : ''}
+                        </div>
+                        <span class="leaderboard-streak">${entry.streak} wins</span>
+                    `;
+                    listEl.appendChild(li);
+                });
+            }
+            
+            document.getElementById('leaderboard-overlay').classList.add('show');
+        }
+
+        function closeLeaderboard() {
+            document.getElementById('leaderboard-overlay').classList.remove('show');
+        }
+
+        // --- Card Selection Modal ---
+        function showCardSelectionModal() {
+            // Get the card that the wildcard needs to be playable on
+            // (the card before the wildcard in the foundation)
+            const wildcardIndex = pendingWildcardIndex;
+            let previousCard = wildcardIndex > 0 ? foundationPile[wildcardIndex - 1] : null;
+            
+            // If previous card is a wildcard, we shouldn't have gotten here, but handle gracefully
+            // In this case, any card is valid (playing after wildcard rule)
+            const previousIsWildcard = previousCard && previousCard.isWildcard;
+            
+            // Get all possible cards (5 colors x 5 numbers = 25 unique cards)
+            const allPossibleCards = [];
+            ALL_NUMBERS.forEach(number => {
+                ALL_COLORS.forEach(color => {
+                    allPossibleCards.push({
+                        design: number.name,
+                        display: number.display,
+                        value: number.value,
+                        color: color,
+                        id: `${number.name}-${color}`,
+                        isWildcard: false
+                    });
+                });
+            });
+
+            // Debug: Log game state
+            console.log('=== WILDCARD SELECTION DEBUG ===');
+            console.log('Previous card:', previousCard ? `${previousCard.color} ${previousCard.display}` : 'none');
+            console.log('Draw pile size:', drawPile.length);
+            console.log('Discard pile size:', discardPile.length);
+            console.log('Foundation pile size:', foundationPile.length);
+            console.log('Testing specific cards:');
+            console.log('  Green 4:', findCardInGame('Four-green'));
+            console.log('  Red 4:', findCardInGame('Four-red'));
+            console.log('  Orange 4:', findCardInGame('Four-orange'));
+            console.log('  Blue 5:', findCardInGame('Five-blue'));
+            
+            // Find cards that are:
+            // 1. Still available in the game (not already played to foundation)
+            // 2. NOT currently visible in tableau (those can be played normally!)
+            // 3. Would be valid plays at this position
+            const availableCards = allPossibleCards.filter(card => {
+                const cardInGame = findCardInGame(card.id);
+                if (!cardInGame) {
+                    // Debug: Log why cards are filtered out
+                    console.log(`❌ ${card.color} ${card.display} not found in game piles`);
+                    return false; // Card not in game or already played
+                }
+                
+                console.log(`✓ ${card.color} ${card.display} found in ${cardInGame.location}`);
+                
+                // IMPORTANT: Don't show cards that are in tableau - player can play those normally!
+                // Only show cards from draw pile or discard pile (hidden from normal play)
+                if (cardInGame.location === 'tableau') {
+                    console.log(`   ⚠️ ${card.color} ${card.display} in tableau - excluded`);
+                    return false;
+                }
+                
+                // If previous is wildcard or no previous card, any card that exists is valid
+                if (!previousCard || previousIsWildcard) {
+                    console.log(`   ✅ ${card.color} ${card.display} - valid (no previous or prev is wildcard)`);
+                    return true;
+                }
+                
+                // Check if this card would be a valid play on the previous card
+                const isPlayable = checkPlayable(card, previousCard);
+                console.log(`   ${isPlayable ? '✅' : '❌'} ${card.color} ${card.display} playable on ${previousCard.color} ${previousCard.display}? ${isPlayable}`);
+                return isPlayable;
+            });
+            
+            console.log('=== RESULT: Available cards:', availableCards.length, '===');
+            availableCards.forEach(c => console.log(`  - ${c.color} ${c.display}`));
+
+            const grid = document.getElementById('card-selection-grid');
+            grid.innerHTML = '';
+
+            if (availableCards.length === 0) {
+                grid.innerHTML = '<p style="text-align: center; color: #9CA3AF; grid-column: 1/-1;">No hidden cards available!<br>All valid cards are already in tableau.<br>Wildcard will be cancelled.</p>';
+                // Auto-cancel after a delay if no valid cards
+                setTimeout(() => {
+                    cancelCardSelection();
+                }, 2500);
+            } else {
+                availableCards.forEach(card => {
+                    const cardEl = createCardElement(card);
+                    cardEl.classList.add('selectable-card');
+                    cardEl.onclick = () => selectCardForWildcard(card);
+                    grid.appendChild(cardEl);
+                });
+            }
+
+            document.getElementById('card-selection-overlay').classList.add('show');
+        }
+
+        function cancelCardSelection() {
+            // If cancelled, remove the wildcard from foundation and return it to its source
+            if (pendingWildcardIndex >= 0 && pendingWildcardIndex < foundationPile.length) {
+                const wildcard = foundationPile[pendingWildcardIndex];
+                foundationPile.splice(pendingWildcardIndex, 1);
+                
+                // Return wildcard to its source
+                if (wildcardPlaySource === 'tableau' && wildcardPlaySourceIndex >= 0) {
+                    tableau[wildcardPlaySourceIndex] = wildcard;
+                } else if (wildcardPlaySource === 'discard') {
+                    discardPile.push(wildcard);
+                }
+                
+                wildcardsUsed--;
+            }
+
+            pendingWildcardIndex = -1;
+            wildcardPlaySource = null;
+            wildcardPlaySourceIndex = -1;
+            document.getElementById('card-selection-overlay').classList.remove('show');
+            
+            showMessage('Wildcard play cancelled.', 'yellow');
+            renderGame();
+        }
+
+        function findCardInGame(cardId) {
+            // Search for card in all piles (excluding foundation - those are already played)
+            // Also skip wildcards since they can't be selected as replacement cards
+            
+            // Check draw pile (all cards are hidden)
+            for (let i = 0; i < drawPile.length; i++) {
+                if (drawPile[i] && !drawPile[i].isWildcard && drawPile[i].id === cardId) {
+                    return { location: 'draw', index: i, card: drawPile[i] };
+                }
+            }
+            
+            // Check discard pile - EXCLUDE the top card (visible and playable)
+            // Only check cards 0 to length-2 (buried cards underneath)
+            for (let i = 0; i < discardPile.length - 1; i++) {
+                if (discardPile[i] && !discardPile[i].isWildcard && discardPile[i].id === cardId) {
+                    return { location: 'discard', index: i, card: discardPile[i] };
+                }
+            }
+            
+            // Check tableau
+            for (let i = 0; i < tableau.length; i++) {
+                if (tableau[i] && !tableau[i].isWildcard && tableau[i].id === cardId) {
+                    return { location: 'tableau', index: i, card: tableau[i] };
+                }
+            }
+            
+            // Don't check foundation pile - cards there are already played and can't be reused
+            
+            return null;
+        }
+
+        function selectCardForWildcard(selectedCard) {
+            // Find and remove the selected card from the game
+            const cardLocation = findCardInGame(selectedCard.id);
+            
+            if (!cardLocation) {
+                showMessage('Card not found in game!', 'red');
+                return;
+            }
+
+            // Remove card from its location
+            if (cardLocation.location === 'draw') {
+                drawPile.splice(cardLocation.index, 1);
+            } else if (cardLocation.location === 'discard') {
+                discardPile.splice(cardLocation.index, 1);
+            } else if (cardLocation.location === 'tableau') {
+                tableau[cardLocation.index] = null;
+                refillTableauSlot(cardLocation.index);
+            }
+
+            // Replace wildcard in foundation with selected card
+            if (pendingWildcardIndex >= 0 && pendingWildcardIndex < foundationPile.length) {
+                foundationPile[pendingWildcardIndex] = selectedCard;
+            }
+
+            // Now handle the source refill (delayed from original play)
+            if (wildcardPlaySource === 'tableau' && wildcardPlaySourceIndex >= 0) {
+                refillTableauSlot(wildcardPlaySourceIndex);
+            } else if (wildcardPlaySource === 'discard') {
+                autoRefillEmptyTableau();
+            }
+
+            // Close modal and reset state
+            document.getElementById('card-selection-overlay').classList.remove('show');
+            pendingWildcardIndex = -1;
+            wildcardPlaySource = null;
+            wildcardPlaySourceIndex = -1;
+
+            const cardName = `${selectedCard.color.toUpperCase()} ${selectedCard.design}`;
+            showMessage(`Wildcard ★ represents ${cardName}!`, 'purple');
+            playSound('play');
+
+            checkWinCondition();
+            renderGame();
+        }
+
+        // --- Share Function ---
+        function shareGame() {
+            const shareText = `I'm playing Match & Sequence - Going Wild! 🎮\n🔥 Win Streak: ${currentStreak} 🌟`;
+            const url = 'https://tnvgames.online';
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Match & Sequence - Going Wild',
+                    text: shareText,
+                    url: url
+                }).then(() => {
+                    showMessage('Shared successfully!', 'green');
+                }).catch(err => {
+                    if (err.name !== 'AbortError') {
+                        copyToClipboardFallback(shareText, url);
+                    }
+                });
+            } else {
+                copyToClipboardFallback(shareText, url);
+            }
+        }
+
+        function copyToClipboardFallback(shareText, url) {
+            const fullText = `${shareText}\n\n${url}`;
+            
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(fullText).then(() => {
+                    showMessage('Copied to clipboard!', 'blue');
+                }).catch(() => {
+                    legacyCopy(fullText);
+                });
+            } else {
+                legacyCopy(fullText);
+            }
+        }
+
+        function legacyCopy(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            
+            try {
+                document.execCommand('copy');
+                showMessage('Copied to clipboard!', 'blue');
+            } catch (err) {
+                showMessage('Share feature unavailable', 'yellow');
+            }
+            
+            document.body.removeChild(textarea);
+        }
+
+        // --- Toggle Functions ---
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            localStorage.setItem(STORAGE_KEY_SOUND, soundEnabled.toString());
+            updateToggleButtons();
+            
+            if (soundEnabled) {
+                playSound('play');
+            }
+        }
+
+        function toggleToast() {
+            toastEnabled = !toastEnabled;
+            localStorage.setItem(STORAGE_KEY_TOAST, toastEnabled.toString());
+            updateToggleButtons();
+            
+            if (toastEnabled) {
+                showMessage('Toast messages enabled', 'blue');
+            }
+        }
+
+        function showSettings() {
+            document.getElementById('settings-overlay').classList.add('show');
+        }
+
+        function closeSettings() {
+            document.getElementById('settings-overlay').classList.remove('show');
+        }
+
+        function changeWildcardCount(count) {
+            if (isGameInitialized && !isGameOver) {
+                showMessage('Cannot change settings during game!', 'red');
+                document.getElementById('wildcard-select').value = wildcardCount;
+                return;
+            }
+            
+            wildcardCount = parseInt(count);
+            localStorage.setItem(STORAGE_KEY_WILDCARD_COUNT, wildcardCount);
+            showMessage(`Wildcards set to ${wildcardCount}`, 'purple');
+            
+            if (isGameOver) {
+                resetGameToFresh();
+            }
+            
+            renderGame();
+        }
+
+        function changeTableauCount(count) {
+            if (isGameInitialized && !isGameOver) {
+                showMessage('Cannot change settings during game!', 'red');
+                document.getElementById('tableau-select').value = tableauSlotCount;
+                return;
+            }
+            
+            tableauSlotCount = parseInt(count);
+            localStorage.setItem(STORAGE_KEY_TABLEAU_COUNT, tableauSlotCount);
+            showMessage(`Tableau slots set to ${tableauSlotCount}`, 'blue');
+            
+            if (isGameOver) {
+                resetGameToFresh();
+            }
+            
+            renderGame();
+        }
+
+        function updateToggleButtons() {
+            const soundSettingBtn = document.getElementById('sound-setting-btn');
+            const toastSettingBtn = document.getElementById('toast-setting-btn');
+            const wildcardSelect = document.getElementById('wildcard-select');
+            const tableauSelect = document.getElementById('tableau-select');
+            
+            if (soundSettingBtn) {
+                soundSettingBtn.textContent = soundEnabled ? '🔊 On' : '🔇 Off';
+                soundSettingBtn.classList.toggle('active', soundEnabled);
+            }
+            
+            if (toastSettingBtn) {
+                toastSettingBtn.textContent = toastEnabled ? '💬 On' : '🚫 Off';
+                toastSettingBtn.classList.toggle('active', toastEnabled);
+            }
+            
+            if (wildcardSelect) {
+                wildcardSelect.value = wildcardCount;
+                wildcardSelect.disabled = isGameInitialized && !isGameOver;
+            }
+            
+            if (tableauSelect) {
+                tableauSelect.value = tableauSlotCount;
+                tableauSelect.disabled = isGameInitialized && !isGameOver;
+            }
+        }
+
+        // --- Core Card Logic ---
+        function createDeck() {
+            const deck = [];
+            const colors = ALL_COLORS;
+            const numbers = ALL_NUMBERS;
+            
+            // Create base 25-card deck (all 5 colors × 5 numbers)
+            numbers.forEach(number => {
+                colors.forEach(color => {
+                    deck.push({
+                        design: number.name,
+                        display: number.display,
+                        value: number.value,
+                        color: color,
+                        id: `${number.name}-${color}`,
+                        isWildcard: false
+                    });
+                });
+            });
+            
+            // ADD wildcards to the deck (not replace)
+            // This makes the total deck size = 25 + wildcardCount
+            wildcardsInDeck = 0;
+            for (let i = 0; i < wildcardCount; i++) {
+                deck.push({
+                    design: 'Wild',
+                    display: '★',
+                    value: null,
+                    color: 'wildcard',
+                    id: `wildcard-${i}`,
+                    isWildcard: true
+                });
+                wildcardsInDeck++;
+            }
+            
+            // Now shuffle the entire deck (25 regular cards + wildcards)
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            
+            return deck;
+        }
+
+        function shuffleDeck(deck) {
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        function checkPlayable(card, foundationTop) {
+            if (!card) return false;
+            
+            // Wildcards are always playable
+            if (card.isWildcard) return true;
+            
+            // First card - any card is playable
+            if (!foundationTop) return true; 
+            
+            // Playing after a wildcard - any card is playable
+            if (foundationTop.isWildcard) return true;
+            
+            // Rule 1: Same number - always playable
+            if (card.value === foundationTop.value) return true;
+            
+            // Rule 2: Numbers differ by 1 - colors MUST be the same
+            const diff = Math.abs(card.value - foundationTop.value);
+            if (diff === 1 && card.color === foundationTop.color) return true;
+
+            return false;
+        }
+
+        // --- Game State Management ---
+        function resetGameToFresh() {
+            drawPile = [];
+            foundationPile = [];
+            discardPile = [];
+            tableau = new Array(tableauSlotCount).fill(null);
+            isGameOver = false;
+            isGameInitialized = false;
+            wildcardsUsed = 0;
+            pendingWildcardIndex = -1;
+            wildcardPlaySource = null;
+            wildcardPlaySourceIndex = -1;
+            
+            updateToggleButtons();
+        }
+
+        function initializeGame() {
+            drawPile = shuffleDeck(createDeck());
+            foundationPile = []; 
+            discardPile = [];
+            tableau = new Array(tableauSlotCount).fill(null);
+            isGameOver = false;
+            isGameInitialized = true; 
+            wildcardsUsed = 0;
+            pendingWildcardIndex = -1;
+            wildcardPlaySource = null;
+            wildcardPlaySourceIndex = -1;
+
+            for (let i = 0; i < tableauSlotCount; i++) {
+                if (drawPile.length > 0) {
+                    tableau[i] = drawPile.shift();
+                }
+            }
+
+            showMessage(`Game started with ${wildcardCount} wildcard${wildcardCount !== 1 ? 's' : ''}!`, 'purple');
+            document.getElementById('new-game-btn').style.display = 'none';
+            playSound('draw'); 
+
+            updateToggleButtons();
+            renderGame();
+        }
+
+        function resetGame() {
+            if (confirm('Are you sure you want to reset the current game?')) {
+                initializeGame();
+                playSound('draw');
+            }
+        }
+
+        function drawCard() {
+            if (isGameOver) {
+                showMessage("Game Over", 'red');
+                return;
+            }
+            if (drawPile.length === 0) {
+                showMessage("Deck is empty! Must play from Tableau or Play Pile.", 'yellow');
+                return;
+            }
+
+            const newCard = drawPile.shift();
+            discardPile.push(newCard);
+            
+            const cardName = newCard.isWildcard 
+                ? 'WILDCARD ★'
+                : `${newCard.color.toUpperCase()} ${newCard.design}`;
+            showMessage(`${cardName} drawn.`, 'yellow');
+            playSound('draw');
+            checkWinCondition();
+            renderGame();
+        }
+        
+        function refillTableauSlot(index) {
+            if (drawPile.length > 0) {
+                tableau[index] = drawPile.shift();
+            } else if (discardPile.length > 0) {
+                const card = discardPile.pop();
+                tableau[index] = card;
+                const cardName = card.isWildcard 
+                    ? 'WILDCARD ★'
+                    : `${card.color.toUpperCase()} ${card.design}`;
+                showMessage(`${cardName} moved to Tableau.`, 'blue');
+            } else {
+                tableau[index] = null; 
+            }
+        }
+        
+        function autoRefillEmptyTableau() {
+            if (drawPile.length === 0 && discardPile.length > 0) {
+                for (let i = 0; i < tableauSlotCount; i++) {
+                    if (tableau[i] === null && discardPile.length > 0) {
+                        const card = discardPile.pop();
+                        tableau[i] = card;
+                        const cardName = card.isWildcard 
+                            ? 'WILDCARD ★'
+                            : `${card.color.toUpperCase()} ${card.design}`;
+                        showMessage(`${cardName} auto-moved to Tableau.`, 'blue');
+                    }
+                }
+            }
+        }
+
+        function handleCardClick(source, index) {
+            if (isGameOver) return;
+            
+            const foundationTop = foundationPile[foundationPile.length - 1];
+            let cardToPlay = (source === 'tableau') ? tableau[index] : discardPile[discardPile.length - 1];
+            
+            if (!cardToPlay || !checkPlayable(cardToPlay, foundationTop)) {
+                showMessage("Invalid move.", 'red');
+                playSound('error');
+                return;
+            }
+            
+            foundationPile.push(cardToPlay);
+            
+            // Track wildcard usage
+            if (cardToPlay.isWildcard) {
+                wildcardsUsed++;
+                playSound('wildcard');
+                showMessage('Choose which card the wildcard represents...', 'purple');
+                
+                // Store wildcard info for replacement
+                pendingWildcardIndex = foundationPile.length - 1;
+                wildcardPlaySource = source;
+                wildcardPlaySourceIndex = index;
+                
+                // Remove card from source (but don't refill yet - wait for selection)
+                if (source === 'tableau') {
+                    tableau[index] = null;
+                } else if (source === 'discard') {
+                    discardPile.pop();
+                }
+                
+                // Show card selection modal
+                renderGame();
+                showCardSelectionModal();
+                return; // Don't check win condition yet
+            } else {
+                playSound('play');
+                const cardName = `${cardToPlay.color.toUpperCase()} ${cardToPlay.design}`;
+                const sourceName = source === 'tableau' ? 'Tableau' : 'Play Pile';
+                showMessage(`Played ${cardName} from ${sourceName}.`, 'green');
+            }
+            
+            if (source === 'tableau') {
+                tableau[index] = null; 
+                refillTableauSlot(index);
+            } else if (source === 'discard') {
+                discardPile.pop();
+                autoRefillEmptyTableau();
+            }
+
+            checkWinCondition();
+            renderGame();
+        }
+        
+        function checkWinCondition() {
+            if (!isGameInitialized) return; 
+
+            const deckEmpty = drawPile.length === 0;
+
+            // Win condition: all 25 cards in foundation
+            if (foundationPile.length === 25) {
+                isGameOver = true;
+                currentStreak++;
+                saveStreak();
+                saveToLeaderboard(currentStreak);
+                playSound('win');
+                updateToggleButtons();
+                showWinOverlay();
+                return;
+            }
+            
+            // Game over: no more draws and no playable cards
+            if (deckEmpty) {
+                const foundationTop = foundationPile[foundationPile.length - 1];
+                const playableTableauCards = tableau.filter(card => card !== null && checkPlayable(card, foundationTop));
+                const playableDiscard = discardPile.length > 0 && checkPlayable(discardPile[discardPile.length - 1], foundationTop);
+
+                if (playableTableauCards.length === 0 && !playableDiscard) {
+                    isGameOver = true;
+                    if (currentStreak > 0) {
+                        saveToLeaderboard(currentStreak);
+                    }
+                    currentStreak = 0;
+                    saveStreak();
+                    playSound('lose');
+                    updateToggleButtons();
+                    showMessage(`Game Over! No moves left.`, 'red');
+                }
+            }
+        }
+
+        // --- Rendering and UI ---
+        function clearElement(element) {
+            while (element.firstChild) {
+                element.removeChild(element.firstChild);
+            }
+        }
+
+        function createCardElement(card, isBack = false) {
+            const cardEl = document.createElement('div');
+            
+            if (isBack) {
+                cardEl.className = 'card card-back empty-back color-back';
+            } else if (card.isWildcard) {
+                cardEl.className = 'card wildcard';
+                cardEl.innerHTML = `
+                    <div class="card-design-wildcard">★</div>
+                    <div class="card-corner-number">★</div>
+                    <div class="card-corner-number-bottom">★</div>
+                `;
+            } else {
+                cardEl.className = `card color-${card.color}`;
+                cardEl.innerHTML = `
+                    <div class="card-design-number">${card.display}</div>
+                    <div class="card-corner-number">${card.display}</div>
+                    <div class="card-corner-number-bottom">${card.display}</div>
+                `;
+            }
+            return cardEl;
+        }
+        
+        function renderGame() {
+            const foundationTop = foundationPile[foundationPile.length - 1];
+            
+            // --- Update Wildcard Counter ---
+            // Before game starts, show configured count; during game, show remaining
+            const remainingWildcards = isGameInitialized 
+                ? (wildcardsInDeck - wildcardsUsed) 
+                : wildcardCount;
+            document.getElementById('wildcard-remaining').textContent = remainingWildcards;
+            
+            // --- 0. Dynamic Tableau Slots ---
+            const tableauArea = document.getElementById('tableau-area');
+            const targetSlotCount = isGameInitialized ? tableau.length : tableauSlotCount;
+            
+            if (targetSlotCount !== tableauArea.children.length) {
+                tableauArea.innerHTML = '';
+                for (let i = 0; i < targetSlotCount; i++) {
+                    const pileArea = document.createElement('div');
+                    pileArea.className = 'pile-area';
+                    const slot = document.createElement('div');
+                    slot.id = `tableau-slot-${i}`;
+                    slot.className = 'pile-slot card-slot';
+                    slot.setAttribute('data-index', i);
+                    pileArea.appendChild(slot);
+                    tableauArea.appendChild(pileArea);
+                }
+            }
+            
+            // --- 1. Foundation Pile ---
+            const foundationSlot = document.getElementById('foundation-pile-slot');
+            clearElement(foundationSlot); 
+            
+            const cascadeOffset = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cascade-offset'));
+            const cardWidth = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--card-width'));
+            
+            if (foundationPile.length > 0) {
+                foundationSlot.classList.add('has-cards');
+                
+                const actualCascadeWidth = cardWidth + ((foundationPile.length - 1) * cascadeOffset);
+                const maxPossibleWidth = cardWidth + (24 * cascadeOffset);
+                const centeringOffset = (maxPossibleWidth - actualCascadeWidth) / 2;
+                
+                foundationPile.forEach((card, index) => {
+                    const cardEl = createCardElement(card);
+                    const leftOffset = centeringOffset + (index * cascadeOffset);
+                    
+                    cardEl.style.left = `${leftOffset}px`; 
+                    cardEl.style.top = `0`; 
+                    cardEl.style.zIndex = index + 1; 
+                    cardEl.style.cursor = 'default';
+                    cardEl.onclick = null; 
+
+                    foundationSlot.appendChild(cardEl);
+                });
+            } else {
+                foundationSlot.classList.remove('has-cards');
+                
+                const foundationLabel = document.createElement('span');
+                foundationLabel.textContent = 'Foundation'; 
+                foundationLabel.className = 'foundation-label'; 
+                foundationSlot.appendChild(foundationLabel);
+            }
+
+            // --- 2. Tableau Cards ---
+            let anyPlayableTableau = false;
+            const tableauCount = isGameInitialized ? tableau.length : tableauSlotCount;
+            
+            for (let i = 0; i < tableauCount; i++) {
+                const tableauSlot = document.getElementById(`tableau-slot-${i}`);
+                if (!tableauSlot) continue;
+                
+                clearElement(tableauSlot); 
+                const card = isGameInitialized ? tableau[i] : null;
+                
+                if (card) {
+                    const cardEl = createCardElement(card);
+                    const isPlayable = checkPlayable(card, foundationTop);
+                    
+                    if (isPlayable && !isGameOver) {
+                        cardEl.classList.add('playable');
+                        cardEl.onclick = () => handleCardClick('tableau', i);
+                        anyPlayableTableau = true;
+                    } else {
+                        cardEl.classList.add('not-playable');
+                        cardEl.onclick = () => {
+                            playSound('error');
+                            showMessage("Invalid move.", 'red');
+                        };
+                    }
+                    tableauSlot.appendChild(cardEl);
+                }
+            }
+
+            // --- 3. Draw Pile ---
+            const drawPileSlot = document.getElementById('draw-pile-slot');
+            clearElement(drawPileSlot);
+            
+            const cardDeckLabel = document.getElementById('card-deck-label');
+            if (cardDeckLabel) {
+                cardDeckLabel.textContent = `Card Deck (${drawPile.length})`;
+            }
+
+            if (drawPile.length > 0) {
+                const drawCardDisplay = createCardElement(null, true); 
+                
+                const canDraw = !isGameOver;
+                drawCardDisplay.style.cursor = canDraw ? 'pointer' : 'not-allowed';
+                drawCardDisplay.style.opacity = canDraw ? 1 : 0.5;
+                drawCardDisplay.onclick = canDraw ? drawCard : () => showMessage("Game Over.", 'red');
+
+                drawPileSlot.appendChild(drawCardDisplay);
+            } else {
+                const emptyText = document.createElement('span');
+                emptyText.textContent = ''; 
+                drawPileSlot.appendChild(emptyText);
+            }
+            
+            // --- 4. Play Pile ---
+            const activeSlot = document.getElementById('active-pile-slot');
+            clearElement(activeSlot);
+            
+            const playPileLabel = document.getElementById('play-pile-label');
+            if (playPileLabel) {
+                playPileLabel.textContent = `Play Pile (${discardPile.length})`;
+            }
+
+            let playableDiscard = false;
+            
+            if (discardPile.length > 0) {
+                const cardToDisplay = discardPile[discardPile.length - 1];
+                playableDiscard = checkPlayable(cardToDisplay, foundationTop);
+                
+                const cardEl = createCardElement(cardToDisplay);
+                
+                if (playableDiscard && !isGameOver) {
+                    cardEl.classList.add('playable');
+                    cardEl.onclick = () => handleCardClick('discard', null);
+                } else {
+                    cardEl.classList.add('not-playable');
+                    cardEl.onclick = () => {
+                        playSound('error');
+                        showMessage("Invalid move.", 'red');
+                    };
+                }
+                
+                activeSlot.appendChild(cardEl); 
+
+            } else {
+                const emptyText = document.createElement('span');
+                emptyText.id = 'discard-empty-text';
+                emptyText.textContent = ''; 
+                activeSlot.appendChild(emptyText);
+            }
+
+            // --- 5. Check for no playable cards ---
+            if (!anyPlayableTableau && !playableDiscard && drawPile.length > 0 && !isGameOver) {
+                showMessage("No playable cards. Draw from deck.", 'yellow');
+            }
+
+            // --- 6. Button Visibility ---
+            const showNewGameButton = isGameOver || !isGameInitialized; 
+            const showResetButton = isGameInitialized && !isGameOver;
+            
+            document.getElementById('new-game-btn').style.display = showNewGameButton ? 'block' : 'none';
+            document.getElementById('reset-game-btn').style.display = showResetButton ? 'block' : 'none';
+        }
+
+        window.onload = function() {
+            loadGameData();
+            updateToggleButtons();
+            showMessage("Press New Game to begin your wild adventure!", 'purple');
+            renderGame(); 
+        };
+
+    </script>
+
+    <div class="bottom-buttons">
+        <button class="btn-icon" onclick="showSettings()">⚙️ Settings</button>
+        <button class="btn-icon" onclick="showLeaderboard()">🏆 Board</button>
+        <button class="btn-icon" onclick="shareGame()">📤 Share</button>
+    </div>
+</body>
+</html>
